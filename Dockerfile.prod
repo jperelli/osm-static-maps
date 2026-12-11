@@ -1,4 +1,4 @@
-FROM node:26.12.1
+FROM node:26
 
 RUN \
     apt-get update \
@@ -28,6 +28,9 @@ WORKDIR /app
 
 COPY . /app
 
-RUN npm install && (cd node_modules/optipng-bin && npm run postinstall)
+RUN npm ci --omit=dev \
+    && (cd node_modules/optipng-bin && npm run postinstall || true) \
+    && npm cache clean --force \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /opt/yarn*
 
-CMD [ "npm", "run", "start" ]
+CMD [ "node", "src/cli.js", "serve" ]

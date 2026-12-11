@@ -312,7 +312,7 @@ describe('maplibre paint hook', () => {
   // check the hook against the new `src/ui/map.ts` `_render()`, make sure
   // the test below still passes and the CPU saving still holds, then
   // update TESTED_MAPLIBRE_GL.
-  const TESTED_MAPLIBRE_GL = '5.24.0';
+  const TESTED_MAPLIBRE_GL = '5.24.1';
   const DENVER_LINE = '{"type":"LineString","coordinates":[[-105.02,39.57],[-104.98,39.60]]}';
   const BARCELONA_LINE = '{"type":"LineString","coordinates":[[2.1,41.3],[2.2,41.4]]}';
 
