@@ -400,7 +400,7 @@ describe('maplibre paint hook', () => {
       expect(reused.paints.skipped).toBeGreaterThan(fresh.paints.skipped);
       expect(reused.paints.done).toBeGreaterThan(fresh.paints.done);
 
-      const png = await page.screenshot({ type: 'png', captureBeyondViewport: false });
+      const png = Buffer.from(await page.screenshot({ type: 'png', captureBeyondViewport: false }));
       expect(colorFraction(png, [255, 0, 0])).toBeGreaterThan(0.5);
     } finally {
       await browser.close();
