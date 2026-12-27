@@ -1,3 +1,8 @@
+# 6.1.1
+
+ - Fix `vectorserverUrl` renders with only the style's background colour behind the geojson (no roads, water or labels): the first render of every new page, i.e. every `isolated` render, every one-shot CLI render and about 1 in 100 renders per size on a server. Cause: the 6.1.0 paint hook skips `painter.render(style)` until the style is loaded, but that call is also what sets `painter.style`, and maplibre discards all the layers of a tile that arrives while it is unset. The hook now sets it when it skips a paint
+ - New test: a style with vector tiles must draw them on the first render of a page
+
 # 6.1.0
 
  - `vectorserverUrl` renders skip maplibre's intermediate paints: maplibre painted a frame every time a batch of tiles arrived (4-5 paints per render) and only the last one, with every tile loaded, ends up in the image. `src/template.html` now wraps maplibre's `Map.painter.render(style, options)` and returns early while `!style.loaded()`; source updates, symbol placement and the `render`/`idle` events still run every frame, so readiness (`loaded()`) is unchanged. Measured locally with the cualbondi style (software WebGL): chromium's gpu-process CPU -30% per render (39 s -> 27 s per 80 renders at concurrency 2, 46 s -> 33 s at concurrency 8), +15% throughput and p90 2.3 s -> 1.7 s at concurrency 8, 0/280 blank images
