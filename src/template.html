@@ -102,6 +102,9 @@
                     painter.render = function (style, options) {
                         if (!style.loaded()) {
                             window.osmsmPaints.skipped++;
+                            // paint() also sets this, and maplibre drops every
+                            // layer of the tiles that arrive while it is unset.
+                            painter.style = style;
                             return;
                         }
                         window.osmsmPaints.done++;

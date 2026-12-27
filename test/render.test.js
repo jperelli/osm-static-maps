@@ -88,10 +88,25 @@ function startCpuHogs(n) {
   return () => Promise.all(workers.map((w) => w.terminate()));
 }
 
+// Mapbox Vector Tile with one layer "land" holding one polygon that covers the whole tile.
+const FULL_VECTOR_TILE = Buffer.from([
+  0x1a, 0x1f, // layer, 31 bytes
+  0x0a, 0x04, 0x6c, 0x61, 0x6e, 0x64, // name: "land"
+  0x12, 0x12, // feature, 18 bytes
+  0x18, 0x03, // type: polygon
+  0x22, 0x0e, // geometry, 14 bytes
+  0x09, 0x00, 0x00, // MoveTo 0,0
+  0x1a, 0x80, 0x40, 0x00, 0x00, 0x80, 0x40, 0xff, 0x3f, 0x00, // LineTo +4096,0 0,+4096 -4096,0
+  0x0f, // ClosePath
+  0x28, 0x80, 0x20, // extent: 4096
+  0x78, 0x02, // version: 2
+]);
+
 let server;
 let tileserverUrl;
 let vectorserverUrl;
 let slowVectorserverUrl;
+let vectorTilesUrl;
 
 beforeAll(async () => {
   server = http.createServer((req, res) => {
@@ -108,6 +123,23 @@ beforeAll(async () => {
           { id: 'slow', type: 'raster', source: 'slow', paint: { 'raster-opacity': 0 } },
         ],
       }));
+    }
+    if (req.url.endsWith('/vector-tiles-style.json')) {
+      // red background under a green polygon that comes from vector tiles
+      const { port } = server.address();
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+      return res.end(JSON.stringify({
+        version: 8,
+        sources: { land: { type: 'vector', tiles: [`http://localhost:${port}/land/{z}/{x}/{y}.pbf`], maxzoom: 14 } },
+        layers: [
+          { id: 'bg', type: 'background', paint: { 'background-color': '#ff0000' } },
+          { id: 'land', type: 'fill', source: 'land', 'source-layer': 'land', paint: { 'fill-color': '#00ff00' } },
+        ],
+      }));
+    }
+    if (req.url.startsWith('/land/')) {
+      res.writeHead(200, { 'Content-Type': 'application/x-protobuf', 'Access-Control-Allow-Origin': '*' });
+      return res.end(FULL_VECTOR_TILE);
     }
     if (req.url.startsWith('/slow/')) {
       return setTimeout(() => {
@@ -128,6 +160,7 @@ beforeAll(async () => {
   tileserverUrl = `http://localhost:${port}/{z}/{x}/{y}.png`;
   vectorserverUrl = `http://localhost:${port}/style.json`;
   slowVectorserverUrl = `http://localhost:${port}/slow-style.json`;
+  vectorTilesUrl = `http://localhost:${port}/vector-tiles-style.json`;
 });
 
 afterAll(async () => {
@@ -290,6 +323,14 @@ describe('page reuse', () => {
     }
   }, 120000);
 
+  it('draws the vector tiles on the first render of a page', async () => {
+    const options = { geojson: LINE_A, vectorserverUrl: vectorTilesUrl, width: 300, height: 200 };
+    const isGreen = (image) => colorFraction(image, [0, 255, 0]) > 0.8;
+    expect(isGreen(await osmsm({ ...options, isolated: true }))).toBe(true);
+    expect(isGreen(await osmsm(options))).toBe(true);
+    expect(isGreen(await osmsm(options))).toBe(true);
+  });
+
   it('drops a page whose render failed', async () => {
     const before = browserStats().idlePages;
     await expect(osmsm({ geojson: '{not json', tileserverUrl, width: 321, height: 99, timeout: 5000 })).rejects.toThrow();
@@ -359,7 +400,7 @@ describe('maplibre paint hook', () => {
       expect(reused.paints.skipped).toBeGreaterThan(fresh.paints.skipped);
       expect(reused.paints.done).toBeGreaterThan(fresh.paints.done);
 
-      const png = await page.screenshot({ type: 'png', captureBeyondViewport: false });
+      const png = Buffer.from(await page.screenshot({ type: 'png', captureBeyondViewport: false }));
       expect(colorFraction(png, [255, 0, 0])).toBeGreaterThan(0.5);
     } finally {
       await browser.close();
